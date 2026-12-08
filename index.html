@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reparto de propinas</title>
+<meta name="claude:search" content="Calculadora para dividir las propinas de un día entre dos pactos, A y B. Se ingresa la fecha, el monto del tronco y las personas por turno AM y PM, en modo rápido con cantidades o con nombres. Muestra el valor del punto y el monto de cada pacto en dos bloques azul y rojo, y copia el resumen en texto. Tip splitter, tip pool.">
+<style>
+/* VOICE herramienta de trabajo  IDEA el tronco partido en dos  PICTURE dos bloques a escala de los puntos
+   COLOUR blanco, azul A, tomate B  TYPE Outfit  LAYOUT una columna: monto, resultado, personas, copiar */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141519);--ink:light-dark(#16171c,#f3f3f5);--mut:light-dark(#5b5d68,#a9abb6);--line:light-dark(#c9cad2,#44464f);--soft:light-dark(#f1f1f4,#212329);--a:#1d4fd8;--b:#c8321f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Outfit,system-ui,sans-serif;overflow-x:clip}
+main{max-width:620px;margin:auto;padding:20px 16px 56px}
+h1{font-size:32px;line-height:1.05;margin:0 0 16px;letter-spacing:-.02em}h2{font-size:20px;margin:0}
+button,input{font:inherit;color:inherit;min-height:46px;border-radius:10px}
+button{border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;padding:0 14px}
+input{border:1px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
+:focus-visible{outline:3px solid #f0a500;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>.in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px}.in label{font-weight:600}.in input{margin-top:4px}#total{font-size:20px;font-weight:700}</style>
+<h1>Reparto de propinas</h1>
+<div class="in"><label for="fecha">Fecha<input type="date" id="fecha"></label><label for="total">Propinas del día<input id="total" inputmode="numeric" autocomplete="off" placeholder="$0"></label></div>
+<style>.split{display:flex;gap:4px;margin-top:16px;border-radius:14px;overflow:hidden}.half{flex:1 1 0;min-width:40%;color:#fff;padding:18px 14px;transition:flex-grow .3s}.half.a{background:var(--a)}.half.b{background:var(--b)}.half b{display:block;font-size:clamp(23px,6.6vw,38px);line-height:1.15;white-space:nowrap}.half span{display:block}.msg{margin:10px 0 22px;min-height:24px}</style>
+<div class="split" aria-live="polite"><div class="half a" id="ha"><span>Pacto A</span><b id="ra">$0</b><span id="pa"></span></div><div class="half b" id="hb"><span>Pacto B</span><b id="rb">$0</b><span id="pb"></span></div></div>
+<p class="msg" id="msg"></p>
+<style>.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.g{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:12px 10px;align-items:center}.g>b{text-align:center}.st{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;background:var(--soft);border-radius:12px;text-align:center}.st button{padding:0;font-size:22px}.st output{font-size:22px;font-weight:700}.ca{color:light-dark(#1d4fd8,#8fabff)}.cb{color:light-dark(#c8321f,#ff9485)}</style>
+<div class="hd"><h2>¿Quiénes trabajaron?</h2><button id="modo"></button></div>
+<section id="rap"><div class="g" id="grid"></div></section>
+<style>.add{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-bottom:8px}.add button,.row .pk{color:#fff;border:0}.A{background:var(--a)!important}.B{background:var(--b)!important}.row{display:grid;grid-template-columns:minmax(0,1fr) 44px 52px 52px 36px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.row button{padding:0}.row .t[aria-pressed=true]{background:var(--ink);color:var(--bg)}.row .x{border:0;color:var(--mut);font-size:20px}.row span{overflow-wrap:anywhere}.hint{color:var(--mut);margin:8px 0}</style>
+<section id="nom" hidden><div class="add"><input id="nombre" placeholder="Nombre" aria-label="Nombre" autocomplete="off" maxlength="40"><button class="A" data-add="A">+ Pacto A</button><button class="B" data-add="B">+ Pacto B</button></div><p class="hint" id="hint"></p><div id="lista"></div></section>
+<style>pre{background:var(--soft);border-radius:12px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 ui-monospace,monospace;user-select:text;margin:12px 0}.cp{width:100%;background:var(--ink);color:var(--bg);min-height:54px;margin-top:24px}.clr{width:100%;border:0;color:var(--mut)}</style>
+<button class="cp" id="copiar">Copiar resumen</button><pre id="txt"></pre><button class="clr" id="limpiar">Limpiar este día</button>
+</main>
+<script>{
+const $=i=>document.getElementById(i),KEY='propinas-v1',T=['AM','PM'],P=['A','B'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clp=n=>'$'+Math.round(n).toLocaleString('es-CL',{useGrouping:'always'});
+const pts=n=>n+(n===1?' punto':' puntos');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let S={gente:[],dias:{},modo:'r'},f=hoy(),undo=null;
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.dias&&x.gente)S=x}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const nuevo=()=>({total:0,q:{},w:{},m:S.modo});
+const D=()=>S.dias[f]||(S.dias[f]=nuevo());
+// Cuenta por pacto y turno segun el modo del dia
+const cuenta=d=>{const c={AAM:0,APM:0,BAM:0,BPM:0};
+ if(d.m==='n')Object.values(d.w).forEach(w=>T.forEach(t=>{if(w[t])c[w.p+t]++}));
+ else Object.keys(c).forEach(k=>c[k]=d.q[k]||0);
+ const a=c.AAM+c.APM,b=c.BAM+c.BPM,n=a+b,ma=n?Math.round(d.total*a/n):0;
+ return{c,a,b,n,ma,mb:n?d.total-ma:0}};
+const texto=(d,r)=>{const[y,m,dd]=f.split('-');
+ const nombres=p=>{if(d.m!=='n')return'';return T.map(t=>{const l=S.gente.filter(g=>d.w[g.id]&&d.w[g.id].p===p&&d.w[g.id][t]).map(g=>g.n);return l.length?`\n  ${t}: ${l.join(', ')}`:''}).join('')};
+ const bl=(p,n,mo)=>`PACTO ${p}: ${clp(mo)}\n  ${pts(n)} (AM ${r.c[p+'AM']} / PM ${r.c[p+'PM']})${nombres(p)}`;
+ return`REPARTO DE PROPINAS\nFecha: ${dd}-${m}-${y}\nTotal: ${clp(d.total)}\nPuntos del día: ${r.n}\nValor del punto: ${clp(d.total/r.n)}${d.total%r.n?' (aprox.)':''}\n\n${bl('A',r.a,r.ma)}\n\n${bl('B',r.b,r.mb)}`};
+const pinta=()=>{const d=D(),r=cuenta(d),ok=r.n>0&&d.total>0;
+ $('fecha').value=f;$('total').value=d.total?clp(d.total):'';
+ $('ra').textContent=clp(r.ma);$('rb').textContent=clp(r.mb);$('pa').textContent=pts(r.a);$('pb').textContent=pts(r.b);
+ $('ha').style.flexGrow=r.n?r.a/r.n:1;$('hb').style.flexGrow=r.n?r.b/r.n:1;
+ $('msg').textContent=ok?`${clp(d.total)} ÷ ${pts(r.n)} = ${clp(d.total/r.n)} por punto`:!d.total?'Ingresa el monto de propinas.':'Agrega a quienes trabajaron.';
+ $('modo').textContent=d.m==='n'?'Solo cantidades':'Usar nombres';$('rap').hidden=d.m==='n';$('nom').hidden=d.m!=='n';
+ P.forEach(p=>T.forEach(t=>$('o'+p+t).textContent=d.q[p+t]||0));
+ const g=S.gente.filter(x=>!x.off||d.w[x.id]);
+ $('hint').textContent=g.length?'Marca los turnos que hizo cada persona. Toca A o B para cambiar de pacto.':'Agrega a cada persona una sola vez; queda guardada para los demás días.';
+ $('lista').innerHTML=g.map(x=>{const w=d.w[x.id]||{p:x.p},n=esc(x.n);return`<div class="row"><span>${n}</span><button class="pk ${w.p==='B'?'B':'A'}" data-k="p" data-id="${esc(x.id)}" aria-label="Cambiar pacto de ${n}">${w.p==='B'?'B':'A'}</button>${T.map(t=>`<button class="t" data-k="${t}" data-id="${esc(x.id)}" aria-pressed="${!!w[t]}" aria-label="${n} turno ${t}">${t}</button>`).join('')}<button class="x" data-k="x" data-id="${esc(x.id)}" aria-label="Quitar a ${n}">×</button></div>`}).join('');
+ $('txt').hidden=$('copiar').disabled=!ok;$('txt').hidden=!ok;if(ok)$('txt').textContent=texto(d,r);
+ $('copiar').textContent='Copiar resumen';$('limpiar').textContent=undo?'Deshacer':'Limpiar este día'};
+const go=()=>{undo=null;save();pinta()};
+$('grid').innerHTML='<span></span><b class="ca">Pacto A</b><b class="cb">Pacto B</b>'+T.map(t=>`<b>${t}</b>`+P.map(p=>`<div class="st"><button data-q="${p+t}" data-v="-1" aria-label="Quitar persona pacto ${p} ${t}">−</button><output id="o${p+t}">0</output><button data-q="${p+t}" data-v="1" aria-label="Sumar persona pacto ${p} ${t}">+</button></div>`).join('')).join('');
+$('grid').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const d=D(),k=b.dataset.q;d.q[k]=Math.max(0,(d.q[k]||0)+ +b.dataset.v);go()};
+$('fecha').onchange=e=>{f=e.target.value||hoy();undo=null;pinta()};
+$('total').oninput=e=>{D().total=+e.target.value.replace(/\D/g,'').slice(0,10);go()};
+$('modo').onclick=()=>{const d=D();d.m=S.modo=d.m==='n'?'r':'n';go()};
+const agrega=p=>{const n=$('nombre').value.trim();if(!n){$('nombre').focus();return}
+ let x=S.gente.find(g=>g.n.toLowerCase()===n.toLowerCase());
+ if(x&&(!x.off||D().w[x.id])){$('hint').textContent=x.n+' ya está en la lista.';return}
+ if(x){x.off=false;x.p=p}else S.gente.push({id:'g'+Date.now()+Math.floor(Math.random()*1e4),n,p});
+ $('nombre').value='';go();$('nombre').focus()};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>agrega(b.dataset.add));
+$('lista').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const d=D(),id=b.dataset.id,k=b.dataset.k,x=S.gente.find(g=>g.id===id);
+ if(k==='x'){x.off=true;delete d.w[id]}
+ else{const w=d.w[id]||{p:x.p};if(k==='p')x.p=w.p=w.p==='A'?'B':'A';else w[k]=!w[k];if(w.AM||w.PM)d.w[id]=w;else delete d.w[id]}
+ go();const s=document.querySelector(`#lista [data-id="${id}"][data-k="${k}"]`);if(s)s.focus({preventScroll:true})};
+$('copiar').onclick=async()=>{try{await navigator.clipboard.writeText($('txt').textContent);$('copiar').textContent='¡Copiado!'}catch(e){const s=getSelection(),r=document.createRange();r.selectNodeContents($('txt'));s.removeAllRanges();s.addRange(r);$('copiar').textContent='Texto seleccionado: cópialo a mano'}};
+$('limpiar').onclick=()=>{if(undo){S.dias[f]=undo;undo=null}else{undo=D();S.dias[f]={...nuevo(),m:undo.m}}save();pinta()};
+pinta();
+}</script></body></html>
